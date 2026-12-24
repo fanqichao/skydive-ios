@@ -1,0 +1,50 @@
+
+name: Build Skydive Unsigned IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27
+        run: |
+          XCODE=$(find /Applications -maxdepth 1 \
+            -name 'Xcode_27*.app' | sort | tail -n 1)
+
+          if [ -z "$XCODE" ]; then
+            echo "Xcode 27 not found on runner"
+            ls /Applications | grep Xcode
+            exit 1
+          fi
+
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install build dependencies
+        run: |
+          brew install xcodegen ripgrep
+          curl https://sh.rustup.rs -sSf | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build Skydive
+        run: |
+          bash Scripts/build-macos.sh
+
+      - name: Upload unsigned IPA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skydive-unsigned-IPA
+          path: .build/cell-use-demo-unsigned.ipa
+          if-no-files-found: warn
+          retention-days: 7
